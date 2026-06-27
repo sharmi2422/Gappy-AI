@@ -1,0 +1,234 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="detail-header">
+    <a href="{{ url_for('index') }}" class="btn-back">
+        <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
+    </a>
+    
+    <div class="detail-title-row">
+        <div>
+            <h1 class="meeting-detail-title">{{ meeting.title }}</h1>
+            <p class="meeting-detail-date">
+                <i class="fa-regular fa-calendar-days"></i> Meeting Date: {{ meeting.meeting_date }}
+            </p>
+        </div>
+        
+        <div class="badges-container">
+            <!-- Sentiment Badge -->
+            <div class="meta-badge-wrapper">
+                <span class="meta-badge-label">Sentiment</span>
+                <span class="sentiment-badge badge-{{ meeting.sentiment_score|lower }}">
+                    <i class="fa-solid {% if meeting.sentiment_score == 'Positive' %}fa-face-smile{% elif meeting.sentiment_score == 'Negative' %}fa-face-frown{% else %}fa-face-meh{% endif %}"></i>
+                    {{ meeting.sentiment_score }}
+                </span>
+            </div>
+            
+            <!-- Priority Badge -->
+            <div class="meta-badge-wrapper">
+                <span class="meta-badge-label">Priority</span>
+                <span class="priority-badge badge-{{ meeting.priority|lower }}">
+                    <i class="fa-solid fa-circle-exclamation"></i> {{ meeting.priority }}
+                </span>
+            </div>
+            
+            <!-- AI Confidence Badge -->
+            <div class="meta-badge-wrapper metric-badge-wrapper">
+                <span class="meta-badge-label">AI Confidence</span>
+                <div class="metric-glass-card">
+                    <div class="metric-header-row">
+                        <span class="metric-badge-value">{{ meeting.confidence_score }}%</span>
+                    </div>
+                    <div class="metric-bar-bg">
+                        <div class="metric-bar-fill animated-fill" style="width: {{ meeting.confidence_score }}%"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Meeting Health Badge -->
+            <div class="meta-badge-wrapper metric-badge-wrapper">
+                <span class="meta-badge-label">Meeting Health</span>
+                <div class="metric-glass-card">
+                    <div class="metric-header-row">
+                        <span class="metric-badge-value">{{ meeting.health_score }}/100</span>
+                        <span class="health-status status-indicator-{% if meeting.health_score >= 90 %}excellent{% elif meeting.health_score >= 75 %}good{% elif meeting.health_score >= 50 %}fair{% else %}improvement{% endif %}">
+                            {% if meeting.health_score >= 90 %}
+                                Excellent 🟢
+                            {% elif meeting.health_score >= 75 %}
+                                Good 🟢
+                            {% elif meeting.health_score >= 50 %}
+                                Fair 🟡
+                            {% else %}
+                                Needs Improvement 🔴
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="metric-bar-bg">
+                        <div class="metric-bar-fill animated-fill health-fill-{% if meeting.health_score >= 90 %}excellent{% elif meeting.health_score >= 75 %}good{% elif meeting.health_score >= 50 %}fair{% else %}improvement{% endif %}" style="width: {{ meeting.health_score }}%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Meeting Insights Content Grid -->
+<div class="detail-grid">
+    <!-- Left Column: Summary and Decisions -->
+    <div class="detail-main">
+        <!-- Summary Card -->
+        <div class="insight-card card-summary">
+            <div class="card-title-bar">
+                <i class="fa-solid fa-align-left icon-card-header"></i>
+                <h2>AI Executive Summary</h2>
+            </div>
+            <div class="summary-body">
+                {{ meeting.summary|replace('\n', '<br>')|safe }}
+            </div>
+            
+            {% if meeting.sentiment_explanation %}
+                <div class="sentiment-explanation-box sentiment-{{ meeting.sentiment_score|lower }}">
+                    <strong>Sentiment Analysis:</strong> {{ meeting.sentiment_explanation }}
+                </div>
+            {% endif %}
+        </div>
+        
+        <!-- Key Decisions Card -->
+        <div class="insight-card card-decisions">
+            <div class="card-title-bar">
+                <i class="fa-solid fa-scale-balanced icon-card-header"></i>
+                <h2>Key Decisions</h2>
+            </div>
+            {% if decisions %}
+                <ul class="decisions-list">
+                    {% for d in decisions %}
+                        <li class="decision-item">
+                            <span class="decision-bullet"><i class="fa-solid fa-circle-check"></i></span>
+                            <p class="decision-text">{{ d.decision_text }}</p>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="empty-list-notice">
+                    <i class="fa-regular fa-clipboard"></i>
+                    <p>No key decisions detected in this transcript.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Right Column: Action Items Checklist -->
+    <div class="detail-sidebar">
+        <div class="insight-card card-action-items">
+            <div class="card-title-bar">
+                <i class="fa-solid fa-list-check icon-card-header"></i>
+                <h2>Action Items</h2>
+            </div>
+            <p class="action-helper-text">Click checkboxes to toggle task completion status.</p>
+            
+            {% if action_items %}
+                <ul class="actions-checklist">
+                    {% for item in action_items %}
+                        <li class="action-check-item {% if item.status == 'Completed' %}completed{% endif %}" id="action-item-{{ item.id }}">
+                            <label class="checkbox-container">
+                                <input type="checkbox" {% if item.status == 'Completed' %}checked{% endif %} onchange="toggleActionItem({{ item.id }}, this)">
+                                <span class="checkmark"></span>
+                            </label>
+                            
+                            <div class="action-details">
+                                <span class="action-text">{{ item.item_text }}</span>
+                                <div class="action-metadata">
+                                    {% if item.assignee and item.assignee != 'Unassigned' %}
+                                        <span class="action-meta-badge assignee">
+                                            <i class="fa-regular fa-user"></i> {{ item.assignee }}
+                                        </span>
+                                    {% endif %}
+                                    {% if item.due_date and item.due_date != 'Unassigned' %}
+                                        <span class="action-meta-badge due-date">
+                                            <i class="fa-regular fa-clock"></i> {{ item.due_date }}
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="empty-list-notice">
+                    <i class="fa-regular fa-circle-check"></i>
+                    <p>No action items extracted from this meeting transcript.</p>
+                </div>
+            {% endif %}
+        </div>
+        
+        <!-- Toggle raw transcript view -->
+        <div class="transcript-collapse-widget">
+            <button class="btn btn-secondary btn-block" onclick="toggleTranscript()">
+                <i class="fa-solid fa-file-lines"></i> View Raw Transcript
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Raw Transcript Drawer Modal -->
+<div class="raw-transcript-drawer" id="transcript-drawer" style="display: none;">
+    <div class="drawer-header">
+        <h3>Raw Meeting Transcript</h3>
+        <button class="drawer-close" onclick="toggleTranscript()">&times;</button>
+    </div>
+    <div class="drawer-body">
+        <pre>{{ meeting.raw_transcript }}</pre>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function toggleActionItem(itemId, checkbox) {
+        const itemRow = document.getElementById(`action-item-${itemId}`);
+        const status = checkbox.checked ? 'Completed' : 'Pending';
+        
+        // Add loading state style
+        itemRow.style.opacity = '0.6';
+        
+        fetch(`/action-item/toggle/${itemId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ status: status })
+        })
+        .then(response => response.json())
+        .then(data => {
+            itemRow.style.opacity = '1';
+            if (data.success) {
+                if (status === 'Completed') {
+                    itemRow.classList.add('completed');
+                } else {
+                    itemRow.classList.remove('completed');
+                }
+            } else {
+                checkbox.checked = !checkbox.checked; // Revert checkbox
+                alert('Error updating action item: ' + data.error);
+            }
+        })
+        .catch(err => {
+            itemRow.style.opacity = '1';
+            checkbox.checked = !checkbox.checked; // Revert checkbox
+            alert('Network error updating status');
+            console.error(err);
+        });
+    }
+
+    function toggleTranscript() {
+        const drawer = document.getElementById('transcript-drawer');
+        if (drawer.style.display === 'none') {
+            drawer.style.display = 'flex';
+            document.body.classList.add('drawer-open');
+        } else {
+            drawer.style.display = 'none';
+            document.body.classList.remove('drawer-open');
+        }
+    }
+</script>
+{% endblock %}

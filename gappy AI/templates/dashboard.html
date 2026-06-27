@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="dashboard-header">
+    <div>
+        <h1 class="page-title">Executive Dashboard</h1>
+        <p class="page-subtitle">AI-powered analytics from your workspace transcripts</p>
+    </div>
+    <a href="{{ url_for('upload_page') }}" class="btn btn-primary">
+        <i class="fa-solid fa-plus"></i> Analyze New Meeting
+    </a>
+</div>
+
+<!-- Stats Counter Grid -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon icon-blue">
+            <i class="fa-solid fa-video"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-label">Total Meetings</span>
+            <span class="stat-value">{{ stats.total_meetings }}</span>
+        </div>
+    </div>
+    
+    <div class="stat-card">
+        <div class="stat-icon icon-green">
+            <i class="fa-solid fa-list-check"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-label">Completed Action Items</span>
+            <span class="stat-value">{{ stats.completed_action_items }} / {{ stats.total_action_items }}</span>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon icon-purple">
+            <i class="fa-solid fa-hourglass-half"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-label">Pending Action Items</span>
+            <span class="stat-value">{{ stats.pending_action_items }}</span>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-icon icon-yellow">
+            <i class="fa-solid fa-scale-balanced"></i>
+        </div>
+        <div class="stat-info">
+            <span class="stat-label">Overall Sentiment</span>
+            <span class="stat-value">
+                {% if stats.sentiment_counts.Positive > stats.sentiment_counts.Negative %}
+                    Positive
+                {% elif stats.sentiment_counts.Negative > stats.sentiment_counts.Positive %}
+                    Concern
+                {% else %}
+                    Neutral
+                {% endif %}
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Section -->
+<div class="charts-row">
+    <div class="chart-card">
+        <h3 class="chart-title">Sentiment Distribution</h3>
+        <div class="chart-container">
+            <canvas id="sentimentChart"></canvas>
+        </div>
+    </div>
+    
+    <div class="chart-card">
+        <h3 class="chart-title">Meeting Priority Breakdown</h3>
+        <div class="chart-container">
+            <canvas id="priorityChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Meeting History Section -->
+<div class="history-section">
+    <div class="section-header">
+        <h3 class="section-title">Meeting Intelligence Registry</h3>
+        <div class="filters">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="high">High Priority</button>
+            <button class="filter-btn" data-filter="positive">Positive Sentiment</button>
+        </div>
+    </div>
+
+    {% if meetings %}
+        <div class="table-container">
+            <table class="meeting-table">
+                <thead>
+                    <tr>
+                        <th>Meeting Title</th>
+                        <th>Meeting Date</th>
+                        <th>Sentiment</th>
+                        <th>Priority</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="meetings-list">
+                    {% for m in meetings %}
+                        <tr class="meeting-row" data-priority="{{ m.priority|lower }}" data-sentiment="{{ m.sentiment_score|lower }}">
+                            <td>
+                                <div class="meeting-title-cell">
+                                    <i class="fa-solid fa-file-invoice icon-transcript"></i>
+                                    <div>
+                                        <a href="{{ url_for('meeting_detail', meeting_id=m.id) }}" class="meeting-link">{{ m.title }}</a>
+                                        <span class="snippet">{{ m.summary[:80] }}...</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="meeting-date-badge">
+                                    <i class="fa-regular fa-calendar"></i> {{ m.meeting_date }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="sentiment-badge badge-{{ m.sentiment_score|lower }}">
+                                    <i class="fa-solid {% if m.sentiment_score == 'Positive' %}fa-face-smile{% elif m.sentiment_score == 'Negative' %}fa-face-frown{% else %}fa-face-meh{% endif %}"></i>
+                                    {{ m.sentiment_score }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="priority-badge badge-{{ m.priority|lower }}">
+                                    <i class="fa-solid fa-circle-exclamation"></i> {{ m.priority }}
+                                </span>
+                            </td>
+                            <td class="text-right">
+                                <div class="action-buttons">
+                                    <a href="{{ url_for('meeting_detail', meeting_id=m.id) }}" class="btn-action btn-view" title="View Analysis">
+                                        <i class="fa-solid fa-chart-line"></i>
+                                    </a>
+                                    <form action="{{ url_for('delete_meeting', meeting_id=m.id) }}" method="POST" class="inline-form" onsubmit="return confirm('Are you sure you want to delete this meeting analysis?');">
+                                        <button type="submit" class="btn-action btn-delete" title="Delete Meeting">
+                                            <i class="fa-regular fa-trash-can"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <!-- Empty State Container -->
+        <div class="empty-state">
+            <div class="empty-icon">
+                <i class="fa-solid fa-folder-open"></i>
+            </div>
+            <h4>No meetings analyzed yet</h4>
+            <p>Upload a transcript PDF/TXT file or paste meeting notes manually to extract action items, summaries, and sentiment metrics.</p>
+            <a href="{{ url_for('upload_page') }}" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-arrow-up-from-bracket"></i> Get Started
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- ChartJS CDN for visual graphs -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

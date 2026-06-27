@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="upload-container">
+    <div class="upload-card">
+        <div class="card-header">
+            <h2>Analyze Meeting Transcript</h2>
+            <p>Upload a PDF/TXT or paste meeting minutes directly. Our AI will automatically construct summaries, isolate key decisions, highlight action items, detect sentiment, and categorize priorities.</p>
+        </div>
+        
+        <!-- Toggle Tabs -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab(event, 'file-tab')">
+                <i class="fa-solid fa-file-pdf"></i> Upload File (.pdf, .txt)
+            </button>
+            <button class="tab-btn" onclick="switchTab(event, 'paste-tab')">
+                <i class="fa-solid fa-keyboard"></i> Paste Transcript Text
+            </button>
+        </div>
+        
+        <!-- Main Form -->
+        <form action="{{ url_for('analyze') }}" method="POST" enctype="multipart/form-data" id="analysis-form">
+            <!-- Metadata Fields (Optional overrides) -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="title">Meeting Title <span class="optional">(Optional - AI will auto-detect if blank)</span></label>
+                    <input type="text" id="title" name="title" placeholder="e.g. Q3 Roadmap Review">
+                </div>
+                
+                <div class="form-group">
+                    <label for="meeting_date">Meeting Date <span class="optional">(Optional - defaults to today)</span></label>
+                    <input type="date" id="meeting_date" name="meeting_date">
+                </div>
+            </div>
+            
+            <!-- Tab content: File upload -->
+            <div id="file-tab" class="tab-content active">
+                <div class="drag-drop-zone" id="drop-zone">
+                    <div class="drag-icon">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <h4>Drag and drop your transcript file here</h4>
+                    <p class="file-limits">Supports PDF or Plain Text (.txt) up to 16MB</p>
+                    <div class="file-select-btn">
+                        <span>Browse Files</span>
+                        <input type="file" id="transcript_file" name="transcript_file" accept=".txt,.pdf" onchange="handleFileSelect(this)">
+                    </div>
+                    <div id="selected-file-info" class="selected-file-info" style="display: none;">
+                        <i class="fa-solid fa-circle-check"></i>
+                        <span id="file-name-text">filename.pdf</span>
+                        <button type="button" class="remove-file-btn" onclick="clearSelectedFile()">&times;</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Tab content: Paste text -->
+            <div id="paste-tab" class="tab-content">
+                <div class="form-group">
+                    <label for="transcript_paste">Raw Transcript Content</label>
+                    <textarea id="transcript_paste" name="transcript_paste" rows="12" placeholder="Paste your meeting notes, transcripts, or dialog lines here...&#10;e.g.&#10;John: Welcome to the kick-off meeting. Sarah, what is the status of the design?&#10;Sarah: Design is going well, I will finalize the wireframes by tomorrow."></textarea>
+                    <div class="character-count-container">
+                        <span id="char-count">0</span> characters
+                    </div>
+                </div>
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-large btn-block" id="submit-btn">
+                    <i class="fa-solid fa-bolt"></i> Generate AI Intelligence
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Premium Fullscreen Loading Overlay -->
+<div class="loading-overlay" id="loading-overlay" style="display: none;">
+    <div class="loader-content">
+        <div class="ai-processing-visual">
+            <div class="ring ring-outer"></div>
+            <div class="ring ring-middle"></div>
+            <div class="ring ring-inner"></div>
+            <div class="document-scan">
+                <i class="fa-solid fa-file-invoice"></i>
+            </div>
+        </div>
+        <h3 id="loader-title">Synthesizing Meeting Insights</h3>
+        <p id="loader-status" class="loader-status">Uploading transcript file...</p>
+        
+        <div class="loading-bar-wrapper">
+            <div class="loading-bar-fill"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock %}
